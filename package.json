@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node bin/cli.js --help",
-    "lint": "node --check bin/cli.js && node --check src/index.js && node --check src/inventory.js && node --check src/wfh.js && node --check src/eml.js && node --check src/calculator.js",
+    "lint": "node --check bin/cli.js && node --check src/index.js && node --check src/inventory.js && node --check src/wfh.js && node --check src/eml.js && node --check src/calculator.js && node --check src/pii.js",
     "test": "node --test",
     "audit": "npm audit --audit-level=high"
   },

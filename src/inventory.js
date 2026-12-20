@@ -3,6 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const MAX_WALK_DEPTH = 12;
+
 const CATEGORY_RULES = [
   {
     category: 'tax-return-draft',
@@ -68,15 +70,24 @@ const CATEGORY_RULES = [
   },
 ];
 
-function walkFiles(rootDir, currentDir = rootDir, results = []) {
+function walkFiles(rootDir, currentDir = rootDir, results = [], depth = 0, skippedSymlinks = []) {
+  if (depth > MAX_WALK_DEPTH) return results;
   const entries = fs.readdirSync(currentDir, { withFileTypes: true });
   for (const entry of entries) {
     if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
     const fullPath = path.join(currentDir, entry.name);
+    if (entry.isSymbolicLink()) {
+      skippedSymlinks.push(path.relative(rootDir, fullPath).split(path.sep).join('/'));
+      continue;
+    }
     if (entry.isDirectory()) {
-      walkFiles(rootDir, fullPath, results);
+      walkFiles(rootDir, fullPath, results, depth + 1, skippedSymlinks);
     } else if (entry.isFile()) {
-      const stat = fs.statSync(fullPath);
+      const stat = fs.lstatSync(fullPath);
+      if (stat.isSymbolicLink()) {
+        skippedSymlinks.push(path.relative(rootDir, fullPath).split(path.sep).join('/'));
+        continue;
+      }
       const relPath = path.relative(rootDir, fullPath).split(path.sep).join('/');
       results.push({
         relativePath: relPath,
@@ -114,12 +125,15 @@ function scanTaxFolder(targetDir) {
   if (!fs.existsSync(resolved)) {
     throw new Error(`Directory not found: ${resolved}`);
   }
-  const stat = fs.statSync(resolved);
+  const stat = fs.lstatSync(resolved);
   if (!stat.isDirectory()) {
     throw new Error(`Path is not a directory: ${resolved}`);
   }
 
-  const files = walkFiles(resolved).sort((a, b) => a.relativePath.localeCompare(b.relativePath));
+  const skippedSymlinks = [];
+  const files = walkFiles(resolved, resolved, [], 0, skippedSymlinks).sort((a, b) =>
+    a.relativePath.localeCompare(b.relativePath)
+  );
   const categories = {};
 
   for (const rule of CATEGORY_RULES) {
@@ -127,10 +141,27 @@ function scanTaxFolder(targetDir) {
   }
   categories.other = { label: 'Other / Uncategorised Files', files: [] };
 
-  for (const file of files) {
+  const sourceRegister = [];
+  const potentialDuplicates = [];
+  const byNameSize = new Map();
+
+  files.forEach((file, idx) => {
+    const sourceId = `S${String(idx + 1).padStart(3, '0')}`;
     const category = classifyFile(file.relativePath);
-    categories[category].files.push(file);
-  }
+    const enriched = { sourceId, category, ...file };
+    categories[category].files.push(enriched);
+    sourceRegister.push(enriched);
+
+    const dupKey = `${file.name.toLowerCase()}|${file.sizeBytes}`;
+    if (byNameSize.has(dupKey)) {
+      potentialDuplicates.push({
+        original: byNameSize.get(dupKey),
+        duplicate: { sourceId, relativePath: file.relativePath, sizeBytes: file.sizeBytes },
+      });
+    } else {
+      byNameSize.set(dupKey, { sourceId, relativePath: file.relativePath, sizeBytes: file.sizeBytes });
+    }
+  });
 
   const recommendations = [];
   if (categories['income-statement'].files.length === 0) {
@@ -156,11 +187,15 @@ function scanTaxFolder(targetDir) {
     totalFiles: files.length,
     suggestedMode,
     categories,
+    sourceRegister,
+    potentialDuplicates,
+    skippedSymlinks,
     recommendations,
   };
 }
 
 module.exports = {
+  MAX_WALK_DEPTH,
   CATEGORY_RULES,
   classifyFile,
   scanTaxFolder,

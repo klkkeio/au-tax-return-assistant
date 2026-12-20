@@ -12,7 +12,21 @@
 
 ---
 
-## 1. Document Inventory & Missing Items
+## 1. Source Register & Apportionment Summary
+
+| Source ID | Filename | Category | Status / Notes |
+| :--- | :--- | :--- | :--- |
+| `S001` | `<file>` | `<Category>` | `<Verified / Missing / Duplicate>` |
+
+### Mixed-Use Apportionment Summary (User-Confirmed Only)
+
+| Item / Expense | Total Amount (AUD) | Work / Income-Use % | Substantiation Basis | Flag for Tax Agent |
+| :--- | :--- | :--- | :--- | :--- |
+| `<e.g. Home office monitor>` | `$0.00` | `<user-stated % or BLANK>` | `<4-week diary / logbook / estimate>` | `<None / Confirm with agent>` |
+
+---
+
+## 2. Document Inventory & Missing Items
 
 | Category | Files Found | Status | Missing / Action Required |
 | :--- | :--- | :--- | :--- |

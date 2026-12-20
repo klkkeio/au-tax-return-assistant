@@ -41,3 +41,12 @@ test('CLI phi --json outputs valid rebate difference', () => {
   assert.equal(parsed.entitledRebate, 328);
   assert.equal(parsed.excessRebateClawback, 164);
 });
+
+test('CLI pii-check detects clean README.md with zero findings', () => {
+  const readmePath = path.resolve(__dirname, '..', 'README.md');
+  const res = spawnSync(process.execPath, [cliPath, 'pii-check', readmePath, '--json'], { encoding: 'utf8' });
+  assert.equal(res.status, 0);
+  const parsed = JSON.parse(res.stdout);
+  assert.equal(parsed.filesScanned, 1);
+  assert.equal(parsed.totalFindings, 0);
+});

@@ -1,15 +1,25 @@
 #!/usr/bin/env node
 'use strict';
 
-const { scanTaxFolder, parseWfhCsv, parseEmlTarget, calculateCgt, calculatePhiAdjustment } = require('../src');
+const fs = require('node:fs');
+const path = require('node:path');
+const {
+  scanTaxFolder,
+  parseWfhCsv,
+  parseEmlTarget,
+  calculateCgt,
+  calculatePhiAdjustment,
+  scanPathForPii,
+  redactPiiText,
+} = require('../src');
 
 function printHelp() {
   console.log(`au-tax-return-assistant — Zero-dependency Australian Tax Return CLI helpers
 
 Usage:
   node bin/cli.js inventory <folder> [--json]
-      Scan a tax-year folder, categorise supporting documents by ATO item,
-      suggest Review vs Prep mode, and list missing 5-year substantiation items.
+      Scan a tax-year folder, assign Source IDs (S001..), categorise supporting
+      documents by ATO item, flag duplicate files, and suggest Review vs Prep mode.
 
   node bin/cli.js wfh <timesheet.csv> [--rate 0.70] [--json]
       Independently sum daily hours in a WFH CSV timesheet, flag any discrepancy
@@ -27,6 +37,14 @@ Usage:
   node bin/cli.js phi --premium <n> --received <n> --rate <decimal> [--json]
       Verify Private Health Insurance rebate entitlement vs rebate received
       (e.g. --rate 0.082 for 8.2% Tier 2 rebate).
+
+  node bin/cli.js pii-check <file-or-folder> [--json]
+      Scan text/CSV/EML/Markdown files locally for Australian TFNs (ATO mod-11
+      checksum), BSBs, Bank Account numbers, and Medicare numbers before sharing.
+
+  node bin/cli.js redact <input-file> [--out <output-file>]
+      Redact Australian TFNs, labelled BSBs, Bank Account numbers, and Medicare
+      numbers from a text/CSV/EML/Markdown file locally (prints to stdout if --out omitted).
 
   node bin/cli.js --help
 `);
@@ -65,7 +83,13 @@ function run(argv = process.argv.slice(2)) {
       if (bucket.files.length === 0) continue;
       console.log(`[${bucket.label}] (${bucket.files.length})`);
       for (const f of bucket.files) {
-        console.log(`  - ${f.relativePath}`);
+        console.log(`  - [${f.sourceId}] ${f.relativePath}`);
+      }
+    }
+    if (result.potentialDuplicates.length > 0) {
+      console.log('\nPotential Duplicate Files (same name & size):');
+      for (const d of result.potentialDuplicates) {
+        console.log(`  ! [${d.duplicate.sourceId}] ${d.duplicate.relativePath} duplicates [${d.original.sourceId}] ${d.original.relativePath}`);
       }
     }
     if (result.recommendations.length > 0) {
@@ -171,6 +195,54 @@ function run(argv = process.argv.slice(2)) {
     console.log(`  Rebate Received:     $${result.rebateReceived.toFixed(2)}`);
     console.log(`  Entitled Rebate:     $${result.entitledRebate.toFixed(2)} (${(result.entitledRebateRate * 100).toFixed(3)}%)`);
     console.log(`  Difference:          $${result.excessRebateClawback.toFixed(2)} (${result.direction})`);
+    return 0;
+  }
+
+  if (cmd === 'pii-check') {
+    const target = rest.find((a) => !a.startsWith('-'));
+    if (!target) {
+      console.error('Error: pii-check requires a <file-or-folder> path.');
+      return 1;
+    }
+    const result = scanPathForPii(target);
+    if (asJson) {
+      console.log(JSON.stringify(result, null, 2));
+      return 0;
+    }
+    console.log(`PII Scan Target: ${result.target}`);
+    console.log(`Text Files Scanned: ${result.filesScanned} | Findings: ${result.totalFindings}`);
+    for (const fileRes of result.results) {
+      console.log(`\n  [ALERT] ${fileRes.name}:`);
+      for (const f of fileRes.findings) {
+        console.log(`    Line ${f.line}: ${f.type} (${f.confidence}) -> ${f.masked}`);
+      }
+    }
+    if (result.totalFindings === 0) {
+      console.log('Clean: no Australian TFN, labelled BSB, Bank Account, or Medicare numbers detected.');
+    }
+    return 0;
+  }
+
+  if (cmd === 'redact') {
+    const target = rest.find((a) => !a.startsWith('-'));
+    if (!target) {
+      console.error('Error: redact requires an <input-file> path.');
+      return 1;
+    }
+    const resolved = path.resolve(target);
+    if (!fs.existsSync(resolved) || !fs.lstatSync(resolved).isFile()) {
+      console.error(`Error: input file not found: ${resolved}`);
+      return 1;
+    }
+    const redacted = redactPiiText(fs.readFileSync(resolved, 'utf8'));
+    const outPath = getFlagValue(rest, '--out');
+    if (outPath) {
+      const resolvedOut = path.resolve(outPath);
+      fs.writeFileSync(resolvedOut, redacted, 'utf8');
+      console.log(`Redacted output written to: ${resolvedOut}`);
+    } else {
+      process.stdout.write(redacted);
+    }
     return 0;
   }
 

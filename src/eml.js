@@ -3,6 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const MAX_EML_BYTES = 25 * 1024 * 1024; // 25 MB safety cap
+
 function decodeQuotedPrintable(input) {
   const unfolded = input.replace(/=\r?\n/g, '');
   const bytes = [];
@@ -101,6 +103,13 @@ function parseEmlFile(emlPath) {
   const resolved = path.resolve(emlPath);
   if (!fs.existsSync(resolved)) {
     throw new Error(`EML file not found: ${resolved}`);
+  }
+  const stat = fs.lstatSync(resolved);
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    throw new Error(`Refusing to read non-regular file: ${resolved}`);
+  }
+  if (stat.size > MAX_EML_BYTES) {
+    throw new Error(`EML file exceeds ${MAX_EML_BYTES} byte safety limit: ${resolved}`);
   }
 
   const raw = fs.readFileSync(resolved, 'utf8');

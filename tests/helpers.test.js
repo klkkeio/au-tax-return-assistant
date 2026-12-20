@@ -14,6 +14,9 @@ const {
   parseEmlFile,
   calculateCgt,
   calculatePhiAdjustment,
+  isValidAustralianTfn,
+  scanTextForPii,
+  redactPiiText,
 } = require('../src');
 
 test('classifyFile categorises common Australian tax documents accurately', () => {
@@ -145,4 +148,50 @@ test('calculatePhiAdjustment calculates Tier clawback accurately', () => {
   assert.equal(res.entitledRebate, 196.8);
   assert.equal(res.excessRebateClawback, 393.2);
   assert.equal(res.direction, 'clawback-payable');
+});
+
+test('scanTaxFolder assigns sequential Source IDs and detects duplicate files', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'au-tax-dup-'));
+  try {
+    fs.mkdirSync(path.join(tmpDir, 'copy'));
+    fs.writeFileSync(path.join(tmpDir, 'receipt.pdf'), 'identical-content');
+    fs.writeFileSync(path.join(tmpDir, 'copy', 'receipt.pdf'), 'identical-content');
+
+    const res = scanTaxFolder(tmpDir);
+    assert.equal(res.sourceRegister.length, 2);
+    assert.equal(res.sourceRegister[0].sourceId, 'S001');
+    assert.equal(res.sourceRegister[1].sourceId, 'S002');
+    assert.equal(res.potentialDuplicates.length, 1);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('PII detector validates ATO TFN checksum and redacts TFN, BSB, Account, and Medicare', () => {
+  // 123 456 782 satisfies ATO mod-11 weights [1,4,3,7,5,8,6,9,10] (sum = 253 = 23 * 11)
+  assert.equal(isValidAustralianTfn('123456782'), true);
+  assert.equal(isValidAustralianTfn('123456789'), false);
+
+  const sample = [
+    'Taxpayer TFN: 123 456 782',
+    'Refund EFT: BSB 062-000 Acc 12345678',
+    'Medicare Number: 2123 45678 1',
+  ].join('\n');
+
+  const findings = scanTextForPii(sample);
+  const types = findings.map((f) => f.type);
+  assert.ok(types.includes('TFN'));
+  assert.ok(types.includes('BSB'));
+  assert.ok(types.includes('BANK_ACCOUNT'));
+  assert.ok(types.includes('MEDICARE'));
+
+  const redacted = redactPiiText(sample);
+  assert.doesNotMatch(redacted, /123 456 782/);
+  assert.doesNotMatch(redacted, /062-000/);
+  assert.doesNotMatch(redacted, /12345678/);
+  assert.doesNotMatch(redacted, /2123 45678 1/);
+  assert.match(redacted, /\[REDACTED-TFN\]/);
+  assert.match(redacted, /\[REDACTED-BSB\]/);
+  assert.match(redacted, /\[REDACTED-ACCOUNT\]/);
+  assert.match(redacted, /\[REDACTED-MEDICARE\]/);
 });
