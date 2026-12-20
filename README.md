@@ -45,8 +45,10 @@ git clone https://github.com/klkkeio/au-tax-return-assistant.git
 
 - **Google Antigravity**: Add the cloned folder as a plugin in `~/.gemini/config/plugins.json`, or copy `skills/au-tax-return-assistant` into `~/.gemini/config/skills/au-tax-return-assistant`.
 - **Claude Code**: Copy or symlink `skills/au-tax-return-assistant` into `~/.claude/skills/au-tax-return-assistant`.
+- **Cursor IDE**: Copy or symlink `skills/au-tax-return-assistant` into `~/.cursor/skills/au-tax-return-assistant` (or `.cursor/skills/` per project).
+- **Grok Build (`grok` CLI / Desktop)**: Copy or symlink `skills/au-tax-return-assistant` into `~/.grok/skills/au-tax-return-assistant` (or enable `[compat.claude]` / `[compat.cursor]` in `~/.grok/config.toml`).
 - **GitHub Copilot / VS Code**: Copy or symlink `skills/au-tax-return-assistant` into `~/.copilot/skills/au-tax-return-assistant`.
-- **Kiro / Cursor / Codex**: Copy or symlink `skills/au-tax-return-assistant` into `~/.kiro/skills/`, `.agents/skills/`, or `~/.codex/skills/`.
+- **Kiro / Codex**: Copy or symlink `skills/au-tax-return-assistant` into `~/.kiro/skills/` or `~/.codex/skills/`.
 - **`agents-treasure` Users**: Already registered in `sources.json` — run `.\scripts\install-agents.ps1 -UpdateSources`.
 
 ### 3. Example Prompts
