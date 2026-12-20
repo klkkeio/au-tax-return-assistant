@@ -1,0 +1,10 @@
+{
+  "name": "au-tax-return-assistant",
+  "version": "1.0.0",
+  "description": "Dual-mode Australian Individual Tax Return (ATO) assistant for pre-lodgment preparation (Prep Mode / myTax working paper) and tax agent draft auditing (Review Mode), with live ATO rule verification, a 12-point reconciliation checklist, and zero-dependency Node.js helpers for folder inventory, WFH CSV verification, .eml invoice decoding, and CGT calculations.",
+  "author": {
+    "name": "klkkeio",
+    "url": "https://github.com/klkkeio"
+  },
+  "repository": "https://github.com/klkkeio/au-tax-return-assistant"
+}

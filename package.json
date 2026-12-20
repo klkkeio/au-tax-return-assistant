@@ -1,0 +1,40 @@
+{
+  "name": "au-tax-return-assistant",
+  "version": "1.0.0",
+  "description": "Dual-mode Australian Individual Tax Return (ATO) AI agent skill and zero-dependency CLI helpers for tax prep working papers and draft return auditing.",
+  "main": "src/index.js",
+  "bin": {
+    "au-tax-return-assistant": "bin/cli.js"
+  },
+  "scripts": {
+    "start": "node bin/cli.js --help",
+    "lint": "node --check bin/cli.js && node --check src/index.js && node --check src/inventory.js && node --check src/wfh.js && node --check src/eml.js && node --check src/calculator.js",
+    "test": "node --test",
+    "audit": "npm audit --audit-level=high"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/klkkeio/au-tax-return-assistant.git"
+  },
+  "keywords": [
+    "australia",
+    "ato",
+    "tax-return",
+    "mytax",
+    "cgt",
+    "wfh",
+    "reconciliation",
+    "agent-skill",
+    "antigravity",
+    "claude-code"
+  ],
+  "author": "klkkeio",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/klkkeio/au-tax-return-assistant/issues"
+  },
+  "homepage": "https://github.com/klkkeio/au-tax-return-assistant#readme",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

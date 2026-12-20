@@ -1,0 +1,19 @@
+# Dependencies & runtime
+node_modules/
+npm-debug.log*
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Never accidentally commit personal tax documents or working folders
+tax-data/
+private/
+*.pdf
+*.xlsx
+*.xls
+*.csv
+*.eml
+!tests/fixtures/*
